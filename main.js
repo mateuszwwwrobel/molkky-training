@@ -69,6 +69,7 @@ document.addEventListener('click', e => {
     case 'clocksec': db.settings.clockSec = Math.max(10, Math.min(300, db.settings.clockSec + +d.d)); save(); renderSettings(); break;
     // mecz
     case 'pts': submitThrow(+d.v, false); break;
+    case 'starter': chooseStarter(d.v === 'r' ? 'r' : +d.v); break;
     case 'miss': submitThrow(0, false); break;
     case 'foul': submitThrow(0, true); break;
     case 'undo': undo(); break;

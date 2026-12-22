@@ -1,7 +1,7 @@
 'use strict';
 /* Mölkky – trening i mecze (PWA). Dane w localStorage tego telefonu.
    Pliki: app.js (wspólne + mecz), training.js (trening), stats.js (statystyki), main.js (ustawienia, zdarzenia, start). */
-const APP_VERSION = '0.4.1';
+const APP_VERSION = '0.5.0';
 
 const $ = (s, r = document) => r.querySelector(s);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -93,9 +93,32 @@ function nextThrower(m) {
   return { t, pi: (k + gi) % team.length, p: team[(k + gi) % team.length] };
 }
 
+/* Kto zaczyna kolejną grę: zwykle na zmianę. Decydującą grę (np. przy 1:1 w Bo3, 2:2 w Bo5)
+   zaczyna drużyna z większą sumą małych punktów z poprzednich gier; przy remisie null = wybór ręczny. */
+function smallPoints(m) {
+  const s = [0, 0];
+  for (const g of m.games) if (g.winner !== null) { const st = gameState(m, g); s[0] += st[0].score; s[1] += st[1].score; }
+  return s;
+}
+const isDecider = m => m.bestOf > 1 && gamesWon(m, 0) === winsNeeded(m) - 1 && gamesWon(m, 1) === winsNeeded(m) - 1;
+function nextStarter(m, prev) {
+  if (!isDecider(m)) return 1 - prev.starter;
+  const p = smallPoints(m);
+  return p[0] === p[1] ? null : p[0] > p[1] ? 0 : 1;
+}
+function chooseStarter(t) {
+  const m = db.current, g = m && curGame(m);
+  if (!g || g.starter !== null || g.throws.length) return;
+  if (t === 'r') { t = Math.random() < 0.5 ? 0 : 1; toast(`Wylosowano: zaczyna ${teamShort(m, t)}`); }
+  g.starter = t; g.chosen = 1; m.clockAt = Date.now(); clockAlarm = false;
+  save(); render();
+  speak(`Decydującą grę zaczyna ${teamShort(m, t)}.`);
+}
+
 function submitThrow(score, foul) {
   const m = db.current; if (!m || m.finished) return;
-  const g = curGame(m), who = nextThrower(m);
+  const g = curGame(m); if (g.starter === null) return;
+  const who = nextThrower(m);
   score = foul ? 0 : score;
   const st = gameState(m, g);
   const ev = applyThrow(st[who.t], score, m.missRule);
@@ -108,7 +131,7 @@ function submitThrow(score, foul) {
   if (ev === 'win' || ev === 'out') {
     g.winner = ev === 'win' ? who.t : 1 - who.t;
     if (gamesWon(m, g.winner) >= winsNeeded(m)) { m.finished = true; m.winner = g.winner; m.end = Date.now(); res = 'match'; db.matches.push(clone(m)); }
-    else { m.games.push(newGame(1 - g.starter)); res = 'game'; }
+    else { m.games.push(newGame(nextStarter(m, g))); res = 'game'; }
   }
   save(); render();
   announce(m, who, score, ev, res, st[who.t]);
@@ -129,7 +152,15 @@ function announce(m, who, score, ev, res, T) {
     const n = nextThrower(m), ns = gameState(m, curGame(m))[n.t], need = TARGET - ns.score;
     if (need <= 12) say.push(`${pName(n.p)}, brakuje ${need}.`);
   }
-  if (res === 'game') toast(`Gra dla: ${teamShort(m, m.games[m.games.length - 2].winner)} · stan ${gamesWon(m, 0)}:${gamesWon(m, 1)}`);
+  if (res === 'game') {
+    const ng = curGame(m), p = smallPoints(m);
+    if (!isDecider(m)) toast(`Gra dla: ${teamShort(m, m.games[m.games.length - 2].winner)} · stan ${gamesWon(m, 0)}:${gamesWon(m, 1)}`);
+    else if (ng.starter === null) say.push(`Remis w małych punktach, ${p[0]} do ${p[1]}. Wybierzcie, kto zaczyna decydującą grę.`);
+    else {
+      toast(`Decydującą grę zaczyna ${teamShort(m, ng.starter)} – małe punkty ${p[0]}:${p[1]}`);
+      say.push(`Decydującą grę zaczyna ${teamShort(m, ng.starter)}, więcej małych punktów: ${p[ng.starter]} do ${p[1 - ng.starter]}.`);
+    }
+  }
   speak(say.join(' '));
 }
 
@@ -258,7 +289,7 @@ function startMatch() {
 function renderGame() {
   const m = db.current;
   if (!m) return show('home');
-  const g = curGame(m), st = gameState(m, g), nx = m.finished ? null : nextThrower(m);
+  const g = curGame(m), st = gameState(m, g), pick = !m.finished && g.starter === null, nx = m.finished || pick ? null : nextThrower(m);
   const cards = [0, 1].map(t => {
     const T = st[t], last = g.throws.filter(x => x.t === t).slice(-1)[0], need = TARGET - T.score;
     const dots = m.missRule === 'none' ? '' : `<span class="mdots">${[0, 1, 2].map(i => `<i class="${i < T.miss ? 'on' : ''}"></i>`).join('')}</span>`;
@@ -271,7 +302,7 @@ function renderGame() {
       ${m.teams[t].length > 1 ? `<div class="plist">${m.teams[t].map(id => `<span class="${nx && nx.p === id ? 'now' : ''}">${esc(pName(id))}</span>`).join('')}</div>` : ''}
     </div>`;
   }).join('');
-  const head = m.bestOf > 1 ? `Gra ${m.games.length} · do ${winsNeeded(m)} wygranych` : 'Mecz do 1 wygranej';
+  const head = m.bestOf > 1 ? `Gra ${m.games.length}${!m.finished && isDecider(m) ? ' (decydująca)' : ''} · do ${winsNeeded(m)} wygranych` : 'Mecz do 1 wygranej';
   let bottom;
   if (m.finished) {
     const rows = [0, 1].flatMap(t => m.teams[t].map(pid => {
@@ -279,10 +310,23 @@ function renderGame() {
       return `<tr><td>${t === m.winner ? '🏆 ' : ''}${esc(pName(pid))}</td><td>${s.throws}</td><td>${fx(s.ppt, 2)}</td><td>${pct(s.misses, s.throws)}</td><td>${s.overs}</td><td>${s.wins}</td></tr>`;
     })).join('');
     bottom = `<div class="summary"><div class="trophy">🏆</div><h2>${esc(teamName(m, m.winner))} wygrywa ${gamesWon(m, m.winner)}:${gamesWon(m, 1 - m.winner)}</h2>
-      <div class="glist">${m.games.map((x, i) => `<span>G${i + 1}: <b class="${x.winner === 0 ? 'ca' : 'cb'}">${x.winner === 0 ? 'A' : 'B'}</b></span>`).join('')}</div>
+      <div class="glist">${m.games.map((x, i) => { const gs = gameState(m, x); return `<span>G${i + 1}: <b class="${x.winner === 0 ? 'ca' : 'cb'}">${x.winner === 0 ? 'A' : 'B'}</b> ${gs[0].score}:${gs[1].score}</span>`; }).join('')}</div>
       <table><tr><th>Gracz</th><th>Rzuty</th><th>pkt/rz</th><th>Pudła</th><th>Ponad 50</th><th>Zamk.</th></tr>${rows}</table>
       <div class="row"><button class="btn primary" data-a="rematch">Rewanż</button><button class="btn" data-a="undo">↶ Cofnij</button>
       <button class="btn ghost" data-a="close">Koniec</button></div></div>`;
+  } else if (pick) {
+    // remis w małych punktach przed decydującą grą – wybór, kto zaczyna
+    const p = smallPoints(m);
+    bottom = `<div class="decider card">
+      <div class="trophy">⚖️</div>
+      <h3>Decydująca gra – remis w małych punktach</h3>
+      <p class="mut">Suma punktów z poprzednich gier: <b class="ca">${p[0]}</b> : <b class="cb">${p[1]}</b>.<br>Rozstrzygnijcie (np. rzutem najbliżej kręgla) i wybierzcie, kto zaczyna.</p>
+      <div class="col">
+        <button class="btn sa" data-a="starter" data-v="0">Zaczyna ${esc(teamShort(m, 0))}</button>
+        <button class="btn sb" data-a="starter" data-v="1">Zaczyna ${esc(teamShort(m, 1))}</button>
+        <button class="btn ghost" data-a="starter" data-v="r">🎲 Losuj</button>
+        <button class="btn ghost" data-a="undo">↶ Cofnij ostatni rzut</button>
+      </div></div>`;
   } else {
     const need = TARGET - st[nx.t].score, T2 = st[nx.t];
     bottom = `<div class="who"><span>Rzuca: <b>${esc(pName(nx.p))}</b>${m.format > 1 ? ` <small>(${nx.t ? 'B' : 'A'})</small>` : ''}</span>
