@@ -1,7 +1,7 @@
 'use strict';
 /* Mölkky – trening i mecze (PWA). Dane w localStorage tego telefonu.
    Pliki: app.js (wspólne + mecz), training.js (trening), stats.js (statystyki), main.js (ustawienia, zdarzenia, start). */
-const APP_VERSION = '0.3.0';
+const APP_VERSION = '0.4.0';
 
 const $ = (s, r = document) => r.querySelector(s);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));

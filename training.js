@@ -1,6 +1,6 @@
 'use strict';
 /* Trening: ćwiczenia z różnych odległości, wynik każdego rzutu jednym dotknięciem. */
-const DISTS = [1, 3.5, 5, 7];
+const DISTS = [3.5, 5, 7, 10];
 const LENS = [[10, '10'], [20, '20'], [30, '30'], [0, '∞']];
 const DRILLS = {
   solo: { name: 'Kręgiel solo', icon: '🎳', outs: ['hit', 'miss'],
@@ -9,8 +9,8 @@ const DRILLS = {
     desc: 'Cel stoi za innym kręglem (tzw. kołnierz). Czysto = przewrócony tylko kręgiel z tyłu.' },
   vertical: { name: 'Rzut pionowy', icon: '⬆️', outs: ['hit', 'dirty', 'other', 'miss'],
     desc: 'Rzut pałką pionowo, żeby strącić jeden wybrany kręgiel z grupy bez ruszania sąsiadów.' },
-  finish: { name: 'Kończenie', icon: '🏁', outs: ['hit', 'dirty', 'other', 'miss'],
-    desc: 'Jak przy zamykaniu na 50: aplikacja losuje numer 1–12, kręgle stoją w grupie, strąć tylko ten jeden.' },
+  finish: { name: 'Losowy kręgiel', icon: '🎲', outs: ['hit', 'dirty', 'other', 'miss'],
+    desc: 'Ustaw kręgle po swojemu (w grupie, rozrzucone, jak chcesz). Aplikacja losuje numer 1–12, a Ty strącasz tylko ten jeden.' },
 };
 const OUTS = {
   hit: { l: 'CZYSTO', s: 'tylko cel', cls: 'hitb' },
@@ -37,6 +37,7 @@ function renderTraining() {
   if (db.training && trainOpen) return renderSession(db.training);
   const s = db.lastTraining;
   if (!pById(s.player)) s.player = db.players[0] ? db.players[0].id : null;
+  if (!DISTS.includes(s.dist)) s.dist = DISTS[0];
   const cur = db.training, D = DRILLS[s.drill];
   const recent = db.trainings.slice(-8).reverse();
   $('#view-training').innerHTML = `<h1>🎯 Trening</h1>
@@ -99,7 +100,7 @@ function renderSession(s) {
       <button data-a="mute" title="Lektor">${db.settings.tts ? '🔊' : '🔇'}</button><button data-a="tmenu">⋯</button></div>
     ${body}</div>`;
 }
-// Siatka kręgli: skuteczność trafiania każdego numeru (ćwiczenie „Kończenie”)
+// Siatka kręgli: skuteczność trafiania każdego numeru (ćwiczenie „Losowy kręgiel”)
 function finishGrid(throws) {
   const by = {};
   for (const t of throws) if (t.n) { const b = by[t.n] || (by[t.n] = { n: 0, hit: 0 }); b.n++; if (t.r === 'hit') b.hit++; }

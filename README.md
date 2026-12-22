@@ -2,7 +2,7 @@
 
 Aplikacja webowa do treningu i liczenia meczów w Mölkky. Działa na iPhonie i Androidzie, także offline. Dane zapisują się w telefonie.
 
-## Co umie (v0.3)
+## Co umie (v0.4)
 **Mecze**
 - Formaty 1 na 1, 2 na 2, 3 na 3, 4 na 4. Mecz do 1 wygranej albo Bo3 / Bo5 / Bo7.
 - Wpisywanie rzutu jednym dotknięciem: przyciski **1–12** (tyle punktów wpadło), **PUDŁO** i **FAUL** (faul liczy się jak pudło). Na każdym przycisku widać, ile będzie po rzucie („→ 43”, „WYGRANA”, „→ 25”).
@@ -13,11 +13,11 @@ Aplikacja webowa do treningu i liczenia meczów w Mölkky. Działa na iPhonie i 
 - 🎲 Losowanie drużyn, cofanie rzutu (także między grami i po końcu meczu), rewanż ze zmianą stron.
 - Lektor po polsku: wynik rzutu, stan drużyny, „Ola, brakuje 7”.
 
-**Trening** (odległości 1 m, 3,5 m, 5 m, 7 m; serie 10, 20, 30 albo bez limitu rzutów)
+**Trening** (odległości 3,5 m, 5 m, 7 m, 10 m; serie 10, 20, 30 albo bez limitu rzutów)
 - **Kręgiel solo**: trafiony albo pudło.
 - **Kołnierz**: cel stoi za innym kręglem. Wyniki: czysto, cel + inne, tylko inne, pudło.
 - **Rzut pionowy**: strącenie jednego kręgla z grupy rzutem pionowym.
-- **Kończenie**: aplikacja losuje numer 1–12 (jak przy domykaniu do 50), a lektor go odczytuje. Statystyka pokazuje skuteczność dla każdego numeru.
+- **Losowy kręgiel**: ustawiasz kręgle po swojemu, aplikacja losuje numer 1–12, a lektor go odczytuje. Strącasz tylko wylosowany. Statystyka pokazuje skuteczność dla każdego numeru.
 - Podsumowanie serii i porównanie ze średnią z wcześniejszych serii.
 
 **Statystyki**
