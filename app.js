@@ -1,7 +1,7 @@
 'use strict';
 /* Mölkky – trening i mecze (PWA). Dane w localStorage tego telefonu.
    Pliki: app.js (wspólne + mecz), training.js (trening), stats.js (statystyki), main.js (ustawienia, zdarzenia, start). */
-const APP_VERSION = '0.1.0';
+const APP_VERSION = '0.2.0';
 
 const $ = (s, r = document) => r.querySelector(s);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -49,7 +49,6 @@ function addPlayer(name) {
 const TARGET = 50, OVER_TO = 25;
 // Ustawienie startowe kręgli – od tyłu (najdalej) do przodu
 const PIN_ROWS = [[7, 9, 8], [5, 11, 12, 6], [3, 10, 4], [1, 2]];
-const throwScore = pins => pins.length === 1 ? pins[0] : pins.length;
 const MISS_RULES = { out: '3 pudła → odpada', zero: '3 pudła → 0 pkt', none: 'bez kary' };
 
 const newGame = starter => ({ starter, throws: [], winner: null });
@@ -94,15 +93,13 @@ function nextThrower(m) {
   return { t, pi: (k + gi) % team.length, p: team[(k + gi) % team.length] };
 }
 
-function submitThrow(pins, foul) {
+function submitThrow(score, foul) {
   const m = db.current; if (!m || m.finished) return;
   const g = curGame(m), who = nextThrower(m);
-  pins = foul ? [] : pins.slice().sort((a, b) => a - b);
-  const score = throwScore(pins);
+  score = foul ? 0 : score;
   const st = gameState(m, g);
   const ev = applyThrow(st[who.t], score, m.missRule);
-  g.throws.push({ t: who.t, p: who.p, pins, foul: foul ? 1 : 0, score, ev, total: st[who.t].score });
-  selPins = [];
+  g.throws.push({ t: who.t, p: who.p, foul: foul ? 1 : 0, score, ev, total: st[who.t].score });
   let res = null;
   if (ev === 'win' || ev === 'out') {
     g.winner = ev === 'win' ? who.t : 1 - who.t;
@@ -138,7 +135,7 @@ function undo() {
   let g = curGame(m);
   if (!g.throws.length && m.games.length > 1) { m.games.pop(); g = curGame(m); }
   if (!g.throws.length) { toast('Nie ma czego cofać'); return; }
-  const t = g.throws.pop(); g.winner = null; selPins = [];
+  const t = g.throws.pop(); g.winner = null;
   save(); render();
   toast(`Cofnięto: ${pName(t.p)} – ${t.foul ? 'faul' : t.score || 'pudło'}`);
 }
@@ -162,7 +159,7 @@ async function wake(on) {
 }
 
 /* ================= UI: narzędzia ================= */
-let view = 'home', selPins = [], toastTm;
+let view = 'home', toastTm;
 function toast(msg) {
   const t = $('#toast'); t.textContent = msg; t.classList.remove('hidden');
   clearTimeout(toastTm); toastTm = setTimeout(() => t.classList.add('hidden'), 2600);
@@ -250,7 +247,7 @@ function startMatch() {
   const s = db.lastSetup;
   if (s.teams[0].length !== s.format || s.teams[1].length !== s.format) return;
   if (db.current && !db.current.finished && !confirm('Przerwać bieżący mecz? Nie zostanie zapisany.')) return;
-  db.current = newMatch(s); selPins = []; save(); show('game');
+  db.current = newMatch(s); save(); show('game');
 }
 
 /* ================= EKRAN: MECZ ================= */
@@ -275,23 +272,25 @@ function renderGame() {
   if (m.finished) {
     const rows = [0, 1].flatMap(t => m.teams[t].map(pid => {
       const s = matchPlayerStats(m, pid);
-      return `<tr><td>${t === m.winner ? '🏆 ' : ''}${esc(pName(pid))}</td><td>${s.throws}</td><td>${fx(s.ppt, 2)}</td><td>${pct(s.misses, s.throws)}</td><td>${s.single}</td><td>${s.wins}</td></tr>`;
+      return `<tr><td>${t === m.winner ? '🏆 ' : ''}${esc(pName(pid))}</td><td>${s.throws}</td><td>${fx(s.ppt, 2)}</td><td>${pct(s.misses, s.throws)}</td><td>${s.overs}</td><td>${s.wins}</td></tr>`;
     })).join('');
     bottom = `<div class="summary"><div class="trophy">🏆</div><h2>${esc(teamName(m, m.winner))} wygrywa ${gamesWon(m, m.winner)}:${gamesWon(m, 1 - m.winner)}</h2>
       <div class="glist">${m.games.map((x, i) => `<span>G${i + 1}: <b class="${x.winner === 0 ? 'ca' : 'cb'}">${x.winner === 0 ? 'A' : 'B'}</b></span>`).join('')}</div>
-      <table><tr><th>Gracz</th><th>Rzuty</th><th>pkt/rz</th><th>Pudła</th><th>1 kręgiel</th><th>Zamk.</th></tr>${rows}</table>
+      <table><tr><th>Gracz</th><th>Rzuty</th><th>pkt/rz</th><th>Pudła</th><th>Ponad 50</th><th>Zamk.</th></tr>${rows}</table>
       <div class="row"><button class="btn primary" data-a="rematch">Rewanż</button><button class="btn" data-a="undo">↶ Cofnij</button>
       <button class="btn ghost" data-a="close">Koniec</button></div></div>`;
   } else {
-    const need = TARGET - st[nx.t].score;
+    const need = TARGET - st[nx.t].score, T2 = st[nx.t];
     bottom = `<div class="who">Rzuca: <b>${esc(pName(nx.p))}</b>${m.format > 1 ? ` <small>(${nx.t ? 'B' : 'A'})</small>` : ''}</div>
-      ${pinGrid(n => ({ cls: (selPins.includes(n) ? 'sel ' : '') + (need <= 12 && n === need ? 'need' : '') }), 'pin')}
-      <div id="disp" class="disp"></div>
+      ${T2.miss === 2 && m.missRule !== 'none' ? '<div class="warn2">uwaga: 2 pudła z rzędu!</div>' : ''}
+      <div class="ppad">${Array.from({ length: 12 }, (_, i) => i + 1).map(v => {
+        const sum = st[nx.t].score + v, res = sum === TARGET ? 'WYGRANA' : sum > TARGET ? '→ 25' : '→ ' + sum;
+        return `<button class="${v === need ? 'need' : ''} ${sum > TARGET ? 'over' : ''}" data-a="pts" data-v="${v}"><b>${v}</b><small>${res}</small></button>`;
+      }).join('')}</div>
       <div class="actrow">
         <button class="iconbtn" data-a="undo" title="Cofnij">↶</button>
         <button class="mbtn" data-a="miss">PUDŁO</button>
         <button class="fbtn" data-a="foul">FAUL</button>
-        <button class="okbtn" data-a="ok" id="okbtn">OK</button>
       </div>`;
   }
   $('#view-game').innerHTML = `<div class="game">
@@ -299,31 +298,6 @@ function renderGame() {
       <button data-a="mute" title="Lektor">${db.settings.tts ? '🔊' : '🔇'}</button><button data-a="gmenu">⋯</button></div>
     <div class="board">${cards}</div>
     ${bottom}</div>`;
-  updDisp();
-}
-// Podgląd: co da zaznaczenie kręgli
-function updDisp() {
-  const d = $('#disp'), m = db.current; if (!d || !m || m.finished) return;
-  const ok = $('#okbtn');
-  if (ok) ok.disabled = !selPins.length;
-  const nx = nextThrower(m), T = gameState(m, curGame(m))[nx.t];
-  if (!selPins.length) {
-    d.className = 'disp';
-    d.innerHTML = `<span class="ph">zaznacz strącone kręgle</span>${T.miss === 2 && m.missRule !== 'none' ? '<small class="warn">uwaga: 2 pudła z rzędu!</small>' : ''}`;
-    return;
-  }
-  const s = throwScore(selPins), sum = T.score + s;
-  let info = `→ ${sum}`, cls = '';
-  if (sum === TARGET) { info = 'WYGRANA!'; cls = 'win'; }
-  else if (sum > TARGET) { info = `ponad 50 → spadek na ${OVER_TO}`; cls = 'bust'; }
-  d.className = 'disp ' + cls;
-  d.innerHTML = `<b>+${s}</b><span>${info}</span><small>${selPins.length === 1 ? 'jeden kręgiel = jego numer' : `${selPins.length} kręgle = ${selPins.length} pkt`}</small>`;
-}
-function togglePin(n) {
-  const i = selPins.indexOf(n);
-  i >= 0 ? selPins.splice(i, 1) : selPins.push(n);
-  document.querySelectorAll('.pins .pin').forEach(b => b.classList.toggle('sel', selPins.includes(+b.dataset.n)));
-  updDisp();
 }
 function gameMenu() {
   openModal(`<h3>Mecz</h3><div class="col">
@@ -340,18 +314,18 @@ function rematch() {
   const m = db.current;
   // drużyny zamieniają się stronami – w rewanżu pierwszą grę zaczyna druga drużyna
   db.lastSetup = Object.assign(db.lastSetup, { format: m.format, bestOf: m.bestOf, missRule: m.missRule, teams: [m.teams[1].slice(), m.teams[0].slice()] });
-  db.current = newMatch(db.lastSetup); selPins = []; save(); render();
+  db.current = newMatch(db.lastSetup); save(); render();
 }
 
 /* Statystyki jednego gracza w jednym meczu (używane w podsumowaniu i w stats.js) */
 function matchPlayerStats(m, pid) {
-  const s = { throws: 0, points: 0, misses: 0, fouls: 0, single: 0, multi: 0, pins: 0, wins: 0, overs: 0, outs: 0 };
+  const s = { throws: 0, points: 0, misses: 0, fouls: 0, wins: 0, overs: 0, outs: 0, hist: {} };
   for (const g of m.games) for (const t of g.throws) {
     if (t.p !== pid) continue;
-    s.throws++; s.points += t.score; s.pins += t.pins.length;
+    s.throws++; s.points += t.score;
     if (t.foul) s.fouls++;
     if (!t.score) s.misses++;
-    else if (t.pins.length === 1) s.single++; else s.multi++;
+    else s.hist[t.score] = (s.hist[t.score] || 0) + 1;
     if (t.ev === 'win') s.wins++;
     if (t.ev === 'over') s.overs++;
     if (t.ev === 'out') s.outs++;

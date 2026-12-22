@@ -14,8 +14,8 @@ function spark(vals, colors, fmtTop) {
 const tile = (v, l, hl) => `<div class="tile ${hl ? 'hl' : ''}"><b>${v}</b><span>${l}</span></div>`;
 
 function playerMatchStats(pid) {
-  const s = { matches: 0, won: 0, games: 0, gamesWon: 0, throws: 0, points: 0, misses: 0, fouls: 0, single: 0, multi: 0, pins: 0,
-    wins: 0, overs: 0, outs: 0, knock: {}, solo: {}, form: [], h2h: {} };
+  const s = { matches: 0, won: 0, games: 0, gamesWon: 0, throws: 0, points: 0, misses: 0, fouls: 0,
+    wins: 0, overs: 0, outs: 0, hist: {}, form: [], h2h: {} };
   for (const m of db.matches) {
     const t = m.teams[0].includes(pid) ? 0 : m.teams[1].includes(pid) ? 1 : -1;
     if (t < 0) continue;
@@ -24,11 +24,8 @@ function playerMatchStats(pid) {
     const won = m.finished && !m.abandoned && m.winner === t;
     if (won) s.won++;
     for (const g of m.games) if (g.winner !== null) { s.games++; if (g.winner === t) s.gamesWon++; }
-    for (const k of ['throws', 'points', 'misses', 'fouls', 'single', 'multi', 'pins', 'wins', 'overs', 'outs']) s[k] += ms[k];
-    for (const g of m.games) for (const x of g.throws) if (x.p === pid) {
-      for (const n of x.pins) s.knock[n] = (s.knock[n] || 0) + 1;
-      if (x.pins.length === 1) s.solo[x.pins[0]] = (s.solo[x.pins[0]] || 0) + 1;
-    }
+    for (const k of ['throws', 'points', 'misses', 'fouls', 'wins', 'overs', 'outs']) s[k] += ms[k];
+    for (const [v, c] of Object.entries(ms.hist)) s.hist[v] = (s.hist[v] || 0) + c;
     if (ms.throws) s.form.push({ ppt: ms.ppt, won, m, t });
     if (m.format === 1 && !m.abandoned && m.finished) {
       const opp = m.teams[1 - t][0], h = s.h2h[opp] || (s.h2h[opp] = { w: 0, l: 0 });
@@ -53,7 +50,8 @@ function matchStatsHtml(pid) {
   const s = playerMatchStats(pid);
   if (!s.matches) return '<p class="mut">Brak rozegranych meczów.</p>';
   const hits = s.throws - s.misses;
-  const maxSolo = Math.max(1, ...Object.values(s.solo));
+  const maxH = Math.max(1, ...Object.values(s.hist));
+  const big = Object.entries(s.hist).reduce((a, [v, c]) => a + (+v >= 10 ? c : 0), 0);
   const recent = s.form.slice(-10).reverse();
   const h2h = Object.entries(s.h2h).sort((a, b) => (b[1].w + b[1].l) - (a[1].w + a[1].l));
   return `<h2>Wyniki</h2>
@@ -64,12 +62,14 @@ function matchStatsHtml(pid) {
     <div class="tiles">
       ${tile(fx(s.ppt, 2), 'pkt na rzut', 1)}${tile(pct(hits, s.throws), 'skuteczność', 1)}${tile(s.throws, 'rzuty')}
       ${tile(s.misses, 'pudła')}${tile(pct(s.misses, s.throws), '% pudeł')}${tile(s.fouls, 'faule')}
-      ${tile(s.single, 'pojedynczy kręgiel')}${tile(s.multi, 'kilka kręgli')}${tile(s.multi ? fx((s.pins - s.single) / s.multi, 1) : '–', 'śr. kręgli w „rozbiciu”')}
+      ${tile(big, 'rzuty za 10–12')}${tile(pct(big, s.throws), '% rzutów 10+')}${tile(hits ? fx(s.points / hits, 2) : '–', 'śr. pkt z trafienia')}
       ${tile(s.wins, 'zamknięcia na 50', 1)}${tile(s.overs, 'przekroczenia 50')}${tile(s.outs, '3. pudło (odpadnięcie)')}
     </div>
-    <h2>Pojedyncze trafienia <small>– ile razy strącony sam</small></h2>
-    ${pinGrid(n => { const c = s.solo[n] || 0; return { cls: c ? (c / maxSolo > 0.66 ? 'good' : c / maxSolo > 0.33 ? 'mid' : 'low') : 'dim', sub: `${c}×` }; })}
-    <p class="mut small">Wszystkie strącenia (także w rozbiciach): ${Object.entries(s.knock).sort((a, b) => b[1] - a[1]).map(([n, c]) => `${n}: ${c}`).join(' · ') || '–'}</p>
+    <h2>Rozkład punktów <small>– ile razy wpadło za rzut</small></h2>
+    <div class="hist">${Array.from({ length: 12 }, (_, i) => i + 1).map(v => {
+      const c = s.hist[v] || 0;
+      return `<div><span style="height:${Math.round(c / maxH * 100)}%"><i>${c || ''}</i></span><b>${v}</b></div>`;
+    }).join('')}</div>
     <h2>Forma <small>– pkt na rzut w meczach (zielony = wygrany)</small></h2>
     ${spark(s.form.slice(-20).map(f => f.ppt), s.form.slice(-20).map(f => f.won ? '#2ecc71' : '#e74c3c'), v => fx(v, 2))}
     ${h2h.length ? `<h2>Bilans 1 na 1</h2><div class="list">${h2h.map(([id, h]) => `<div class="it"><div class="grow">vs ${esc(pName(id))}</div><b><span class="res-w">${h.w}</span> : <span class="res-l">${h.l}</span></b></div>`).join('')}</div>` : ''}

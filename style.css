@@ -207,3 +207,19 @@ body.in-game #view-training { height: 100%; }
 .game > .pins .pin b { font-size: 1.875rem; }
 .game > .pins { gap: 0.625rem; }
 .game > .pins .prow { gap: 0.75rem; }
+
+/* panel punktów w meczu */
+.ppad { display: grid; grid-template-columns: repeat(4, 1fr); grid-template-rows: repeat(3, 1fr); gap: 0.4375rem; flex: 1; min-height: 0; }
+.ppad button { background: var(--card2); border-radius: 0.875rem; display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1; border: 2px solid transparent; }
+.ppad button b { font-size: 2rem; font-weight: 800; }
+.ppad button small { font-size: 0.6875rem; color: var(--mut); margin-top: 0.25rem; font-weight: 600; }
+.ppad button.need { border-color: var(--gold); background: #3b3210; }
+.ppad button.need small { color: var(--gold); }
+.ppad button.over small { color: var(--red); }
+.ppad button:active { filter: brightness(1.35); }
+.warn2 { text-align: center; color: var(--red); font-weight: 700; font-size: 0.875rem; }
+.hist { display: grid; grid-template-columns: repeat(12, 1fr); gap: 0.25rem; height: 7rem; background: var(--card); border-radius: 0.75rem; padding: 0.5rem 0.375rem 0.25rem; }
+.hist div { display: flex; flex-direction: column; justify-content: flex-end; align-items: center; min-height: 0; }
+.hist span { width: 100%; background: var(--amber); border-radius: 0.25rem 0.25rem 0 0; position: relative; min-height: 2px; }
+.hist i { position: absolute; top: -0.875rem; left: 0; right: 0; text-align: center; font-style: normal; font-size: 0.625rem; color: var(--mut); }
+.hist b { font-size: 0.75rem; color: var(--mut); margin-top: 0.125rem; }

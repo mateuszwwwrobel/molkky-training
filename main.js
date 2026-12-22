@@ -62,10 +62,9 @@ document.addEventListener('click', e => {
     case 'go': startMatch(); break;
     case 'resume': show('game'); break;
     // mecz
-    case 'pin': togglePin(+d.n); break;
-    case 'ok': if (selPins.length) submitThrow(selPins, false); break;
-    case 'miss': submitThrow([], false); break;
-    case 'foul': submitThrow([], true); break;
+    case 'pts': submitThrow(+d.v, false); break;
+    case 'miss': submitThrow(0, false); break;
+    case 'foul': submitThrow(0, true); break;
     case 'undo': undo(); break;
     case 'leave': show('home'); break;
     case 'gmenu': gameMenu(); break;
@@ -135,15 +134,14 @@ document.addEventListener('submit', e => {
   else if (view === 'training') db.lastTraining.player = p.id;
   save(); render();
 });
-// Klawiatura (na komputerze): mecz – 1..9, 0=10, -=11, ==12, Enter=OK, spacja=pudło; trening – 1..4
+// Klawiatura (na komputerze): mecz – punkty 1..9, 0=10, -=11, ==12, spacja=pudło; trening – 1..4
 document.addEventListener('keydown', e => {
   if (e.target.tagName === 'INPUT') return;
   if (e.key === 'z' && (e.ctrlKey || e.metaKey)) { if (view === 'game') undo(); else if (view === 'training' && trainOpen) trainUndo(); return; }
   if (view === 'game' && db.current && !db.current.finished) {
     const map = { '0': 10, '-': 11, '=': 12 }, n = map[e.key] || (/^[1-9]$/.test(e.key) ? +e.key : 0);
-    if (n) togglePin(n);
-    else if (e.key === 'Enter' && selPins.length) submitThrow(selPins, false);
-    else if (e.key === ' ') { e.preventDefault(); submitThrow([], false); }
+    if (n) submitThrow(n, false);
+    else if (e.key === ' ') { e.preventDefault(); submitThrow(0, false); }
   } else if (view === 'training' && trainOpen && db.training && !db.training.finished) {
     const outs = DRILLS[db.training.drill].outs, i = +e.key - 1;
     if (i >= 0 && i < outs.length) trainResult(outs[i]);
