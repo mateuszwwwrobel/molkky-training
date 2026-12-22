@@ -223,3 +223,12 @@ body.in-game #view-training { height: 100%; }
 .hist span { width: 100%; background: var(--amber); border-radius: 0.25rem 0.25rem 0 0; position: relative; min-height: 2px; }
 .hist i { position: absolute; top: -0.875rem; left: 0; right: 0; text-align: center; font-style: normal; font-size: 0.625rem; color: var(--mut); }
 .hist b { font-size: 0.75rem; color: var(--mut); margin-top: 0.125rem; }
+
+/* licznik czasu na rzut */
+.who { display: flex; align-items: center; justify-content: center; gap: 0.75rem; }
+.clock { background: var(--card2); border-radius: 0.625rem; padding: 0.25rem 0.75rem; font-size: 1.375rem; font-weight: 800; font-variant-numeric: tabular-nums; color: var(--fg); min-width: 6.5rem; }
+.clock.low { color: var(--gold); }
+.clock.late { background: #5a1a14; color: #ff6b5e; animation: clockpulse 1s infinite; }
+@keyframes clockpulse { 50% { opacity: .6; } }
+.opt > span:first-child { flex: 1; min-width: 0; padding-right: 0.75rem; }
+.stepper b { min-width: 4.5rem; font-size: 1rem; }

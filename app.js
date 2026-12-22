@@ -1,7 +1,7 @@
 'use strict';
 /* Mölkky – trening i mecze (PWA). Dane w localStorage tego telefonu.
    Pliki: app.js (wspólne + mecz), training.js (trening), stats.js (statystyki), main.js (ustawienia, zdarzenia, start). */
-const APP_VERSION = '0.2.0';
+const APP_VERSION = '0.3.0';
 
 const $ = (s, r = document) => r.querySelector(s);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -14,7 +14,7 @@ const clone = o => JSON.parse(JSON.stringify(o));
 const DB_KEY = 'molkky.v1';
 const defaultDb = () => ({
   version: 1, players: [], matches: [], trainings: [], current: null, training: null,
-  settings: { tts: true },
+  settings: { tts: true, clock: false, clockSec: 60 },
   lastSetup: { format: 1, bestOf: 3, missRule: 'out', teams: [[], []] },
   lastTraining: { player: null, drill: 'solo', dist: 3.5, len: 20 },
 });
@@ -61,7 +61,7 @@ const teamShort = (m, t) => m.teams[t].length === 1 ? pName(m.teams[t][0]) : (t 
 function newMatch(s) {
   return {
     id: uid(), type: 'match', date: Date.now(), format: s.format, bestOf: s.bestOf, missRule: s.missRule,
-    teams: [s.teams[0].slice(), s.teams[1].slice()], games: [newGame(0)], winner: null, finished: false,
+    teams: [s.teams[0].slice(), s.teams[1].slice()], games: [newGame(0)], winner: null, finished: false, clockAt: Date.now(),
   };
 }
 // Stan gry: punkty, pudła z rzędu, odpadnięcie – liczony od nowa z listy rzutów
@@ -99,7 +99,11 @@ function submitThrow(score, foul) {
   score = foul ? 0 : score;
   const st = gameState(m, g);
   const ev = applyThrow(st[who.t], score, m.missRule);
-  g.throws.push({ t: who.t, p: who.p, foul: foul ? 1 : 0, score, ev, total: st[who.t].score });
+  const th = { t: who.t, p: who.p, foul: foul ? 1 : 0, score, ev, total: st[who.t].score };
+  // licznik czasu: zapisz czas rzutu i czy był po czasie, potem odliczanie od nowa dla przeciwnika
+  if (db.settings.clock) { const dt = Math.round((Date.now() - (m.clockAt || Date.now())) / 1000); th.dt = dt; if (dt > db.settings.clockSec) th.late = 1; }
+  g.throws.push(th);
+  m.clockAt = Date.now(); clockAlarm = false;
   let res = null;
   if (ev === 'win' || ev === 'out') {
     g.winner = ev === 'win' ? who.t : 1 - who.t;
@@ -135,7 +139,7 @@ function undo() {
   let g = curGame(m);
   if (!g.throws.length && m.games.length > 1) { m.games.pop(); g = curGame(m); }
   if (!g.throws.length) { toast('Nie ma czego cofać'); return; }
-  const t = g.throws.pop(); g.winner = null;
+  const t = g.throws.pop(); g.winner = null; m.clockAt = Date.now(); clockAlarm = false;
   save(); render();
   toast(`Cofnięto: ${pName(t.p)} – ${t.foul ? 'faul' : t.score || 'pudło'}`);
 }
@@ -281,7 +285,8 @@ function renderGame() {
       <button class="btn ghost" data-a="close">Koniec</button></div></div>`;
   } else {
     const need = TARGET - st[nx.t].score, T2 = st[nx.t];
-    bottom = `<div class="who">Rzuca: <b>${esc(pName(nx.p))}</b>${m.format > 1 ? ` <small>(${nx.t ? 'B' : 'A'})</small>` : ''}</div>
+    bottom = `<div class="who"><span>Rzuca: <b>${esc(pName(nx.p))}</b>${m.format > 1 ? ` <small>(${nx.t ? 'B' : 'A'})</small>` : ''}</span>
+      ${db.settings.clock ? `<button id="clock" class="clock" data-a="clockreset" title="Dotknij, aby odliczać od nowa"></button>` : ''}</div>
       ${T2.miss === 2 && m.missRule !== 'none' ? '<div class="warn2">uwaga: 2 pudła z rzędu!</div>' : ''}
       <div class="ppad">${Array.from({ length: 12 }, (_, i) => i + 1).map(v => {
         const sum = st[nx.t].score + v, res = sum === TARGET ? 'WYGRANA' : sum > TARGET ? '→ 25' : '→ ' + sum;
@@ -298,6 +303,7 @@ function renderGame() {
       <button data-a="mute" title="Lektor">${db.settings.tts ? '🔊' : '🔇'}</button><button data-a="gmenu">⋯</button></div>
     <div class="board">${cards}</div>
     ${bottom}</div>`;
+  tickClock();
 }
 function gameMenu() {
   openModal(`<h3>Mecz</h3><div class="col">
@@ -317,15 +323,32 @@ function rematch() {
   db.current = newMatch(db.lastSetup); save(); render();
 }
 
+/* ================= LICZNIK CZASU NA RZUT =================
+   Odlicza od clockAt meczu (zapisane, więc przetrwa przeładowanie). Po zerze: czerwony i ujemne sekundy. */
+let clockAlarm = false;
+function clockLeft(m) { return db.settings.clockSec - Math.floor((Date.now() - (m.clockAt || Date.now())) / 1000); }
+function tickClock() {
+  const el = document.getElementById('clock'), m = db.current;
+  if (!el || !m || m.finished || view !== 'game') return;
+  const left = clockLeft(m), a = Math.abs(left);
+  el.textContent = `⏱ ${left < 0 ? '−' : ''}${Math.floor(a / 60)}:${String(a % 60).padStart(2, '0')}`;
+  el.classList.toggle('late', left < 0);
+  el.classList.toggle('low', left >= 0 && left <= 10);
+  if (left <= 0 && !clockAlarm) { clockAlarm = true; buzz([300, 100, 300]); speak('Czas!'); }
+}
+function resetClock() { const m = db.current; if (!m) return; m.clockAt = Date.now(); clockAlarm = false; save(); tickClock(); }
+setInterval(tickClock, 250);
+
 /* Statystyki jednego gracza w jednym meczu (używane w podsumowaniu i w stats.js) */
 function matchPlayerStats(m, pid) {
-  const s = { throws: 0, points: 0, misses: 0, fouls: 0, wins: 0, overs: 0, outs: 0, hist: {} };
+  const s = { throws: 0, points: 0, misses: 0, fouls: 0, wins: 0, overs: 0, outs: 0, hist: {}, timed: 0, time: 0, late: 0 };
   for (const g of m.games) for (const t of g.throws) {
     if (t.p !== pid) continue;
     s.throws++; s.points += t.score;
     if (t.foul) s.fouls++;
     if (!t.score) s.misses++;
     else s.hist[t.score] = (s.hist[t.score] || 0) + 1;
+    if (t.dt != null) { s.timed++; s.time += t.dt; if (t.late) s.late++; }
     if (t.ev === 'win') s.wins++;
     if (t.ev === 'over') s.overs++;
     if (t.ev === 'out') s.outs++;

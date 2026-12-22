@@ -15,7 +15,7 @@ const tile = (v, l, hl) => `<div class="tile ${hl ? 'hl' : ''}"><b>${v}</b><span
 
 function playerMatchStats(pid) {
   const s = { matches: 0, won: 0, games: 0, gamesWon: 0, throws: 0, points: 0, misses: 0, fouls: 0,
-    wins: 0, overs: 0, outs: 0, hist: {}, form: [], h2h: {} };
+    wins: 0, overs: 0, outs: 0, timed: 0, time: 0, late: 0, hist: {}, form: [], h2h: {} };
   for (const m of db.matches) {
     const t = m.teams[0].includes(pid) ? 0 : m.teams[1].includes(pid) ? 1 : -1;
     if (t < 0) continue;
@@ -24,7 +24,7 @@ function playerMatchStats(pid) {
     const won = m.finished && !m.abandoned && m.winner === t;
     if (won) s.won++;
     for (const g of m.games) if (g.winner !== null) { s.games++; if (g.winner === t) s.gamesWon++; }
-    for (const k of ['throws', 'points', 'misses', 'fouls', 'wins', 'overs', 'outs']) s[k] += ms[k];
+    for (const k of ['throws', 'points', 'misses', 'fouls', 'timed', 'time', 'late', 'wins', 'overs', 'outs']) s[k] += ms[k];
     for (const [v, c] of Object.entries(ms.hist)) s.hist[v] = (s.hist[v] || 0) + c;
     if (ms.throws) s.form.push({ ppt: ms.ppt, won, m, t });
     if (m.format === 1 && !m.abandoned && m.finished) {
@@ -65,6 +65,7 @@ function matchStatsHtml(pid) {
       ${tile(big, 'rzuty za 10–12')}${tile(pct(big, s.throws), '% rzutów 10+')}${tile(hits ? fx(s.points / hits, 2) : '–', 'śr. pkt z trafienia')}
       ${tile(s.wins, 'zamknięcia na 50', 1)}${tile(s.overs, 'przekroczenia 50')}${tile(s.outs, '3. pudło (odpadnięcie)')}
     </div>
+    ${s.timed ? `<h2>Czas na rzut</h2><div class="tiles">${tile(fx(s.time / s.timed, 0) + ' s', 'śr. czas rzutu', 1)}${tile(s.late, 'rzuty po czasie')}${tile(pct(s.late, s.timed), '% po czasie')}</div>` : ''}
     <h2>Rozkład punktów <small>– ile razy wpadło za rzut</small></h2>
     <div class="hist">${Array.from({ length: 12 }, (_, i) => i + 1).map(v => {
       const c = s.hist[v] || 0;

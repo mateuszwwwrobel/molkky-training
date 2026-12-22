@@ -2,13 +2,14 @@
 
 Aplikacja webowa do treningu i liczenia meczów w Mölkky. Działa na iPhonie i Androidzie, także offline. Dane zapisują się w telefonie.
 
-## Co umie (v0.2)
+## Co umie (v0.3)
 **Mecze**
 - Formaty 1 na 1, 2 na 2, 3 na 3, 4 na 4. Mecz do 1 wygranej albo Bo3 / Bo5 / Bo7.
 - Wpisywanie rzutu jednym dotknięciem: przyciski **1–12** (tyle punktów wpadło), **PUDŁO** i **FAUL** (faul liczy się jak pudło). Na każdym przycisku widać, ile będzie po rzucie („→ 43”, „WYGRANA”, „→ 25”).
 - Zasady liczone automatycznie: wygrywa dokładnie 50, ponad 50 → spadek na 25, trzy pudła z rzędu → odpada (do wyboru: 0 pkt albo bez kary).
 - Drużyny rzucają na zmianę, a w drużynie gracze po kolei. W każdej grze zaczyna kolejny gracz, a kolejne gry na zmianę zaczyna A i B.
 - Kropki pudeł i ostrzeżenie przy 2 pudłach. Gdy do 50 brakuje 12 lub mniej, przycisk z brakującą liczbą świeci się na złoto.
+- ⏱ Licznik czasu na rzut (włączany w Ustawieniach, domyślnie 1 minuta, od 10 s do 5 min co 10 s). Po wpisaniu wyniku startuje od nowa dla przeciwnika. Ostatnie 10 s jest żółte, po czasie licznik jest czerwony i liczy na minusie. Dotknięcie licznika zaczyna odliczanie od nowa.
 - 🎲 Losowanie drużyn, cofanie rzutu (także między grami i po końcu meczu), rewanż ze zmianą stron.
 - Lektor po polsku: wynik rzutu, stan drużyny, „Ola, brakuje 7”.
 
@@ -20,7 +21,7 @@ Aplikacja webowa do treningu i liczenia meczów w Mölkky. Działa na iPhonie i 
 - Podsumowanie serii i porównanie ze średnią z wcześniejszych serii.
 
 **Statystyki**
-- Z meczów: punkty na rzut, skuteczność, pudła, faule, rzuty za 10–12 pkt, zamknięcia na 50, przekroczenia, odpadnięcia, rozkład punktów (ile razy wpadło 1, 2, … 12), wykres formy, bilans 1 na 1, ostatnie mecze.
+- Z meczów: punkty na rzut, skuteczność, pudła, faule, rzuty za 10–12 pkt, średni czas rzutu i rzuty po czasie (gdy licznik jest włączony), zamknięcia na 50, przekroczenia, odpadnięcia, rozkład punktów (ile razy wpadło 1, 2, … 12), wykres formy, bilans 1 na 1, ostatnie mecze.
 - Z treningu: tabela celności „ćwiczenie × odległość”, a dla wybranego pola najlepsza seria, wykres postępu i rozkład wyników.
 
 Ekran nie gaśnie w trakcie gry. Kopia danych: eksport i import pliku JSON (Ustawienia).

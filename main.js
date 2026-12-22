@@ -1,11 +1,15 @@
 'use strict';
 /* Ustawienia, gracze, kopia danych, obsługa zdarzeń i start aplikacji. */
 
+const fmtSec = v => v >= 60 ? `${Math.floor(v / 60)}:${String(v % 60).padStart(2, '0')} min` : `${v} s`;
 function renderSettings() {
   const s = db.settings;
   $('#view-settings').innerHTML = `<h1>Ustawienia</h1>
     <h2>Głos</h2>
     <label class="opt"><span>Lektor<span class="desc">Mecz: wynik rzutu, stan drużyny, ostrzeżenie o 2 pudłach i „brakuje 7”, gdy do 50 zostało 12 lub mniej. Trening: losowany cel i podsumowanie serii. Ikona 🔊 w grze też go włącza i wyłącza.</span></span><input type="checkbox" data-a="set-tts" ${s.tts ? 'checked' : ''}></label>
+    <h2>Mecz</h2>
+    <label class="opt"><span>Licznik czasu na rzut<span class="desc">Odlicza czas rzucającemu. Po wpisaniu wyniku licznik startuje od nowa dla przeciwnika. Po zerze liczy na czerwono, na minusie. Dotknięcie licznika w meczu zaczyna odliczanie od nowa.</span></span><input type="checkbox" data-a="set-clock" ${s.clock ? 'checked' : ''}></label>
+    ${s.clock ? `<div class="opt"><span>Czas na rzut</span><div class="stepper"><button data-a="clocksec" data-d="-10">−</button><b>${fmtSec(s.clockSec)}</b><button data-a="clocksec" data-d="10">+</button></div></div>` : ''}
     <h2>Gracze</h2>
     <form class="add" data-form="addPlayer"><input name="pname" placeholder="Imię nowego gracza" maxlength="20" autocomplete="off"><button class="btn primary">Dodaj</button></form>
     <div class="list">${db.players.map(p => {
@@ -60,7 +64,9 @@ document.addEventListener('click', e => {
     case 'pick': pickPlayer(d.id); break;
     case 'shuffle': shuffleTeams(); break;
     case 'go': startMatch(); break;
-    case 'resume': show('game'); break;
+    case 'resume': if (db.current && !db.current.finished) db.current.clockAt = Date.now(); show('game'); break;
+    case 'clockreset': resetClock(); toast('Odliczanie od nowa'); break;
+    case 'clocksec': db.settings.clockSec = Math.max(10, Math.min(300, db.settings.clockSec + +d.d)); save(); renderSettings(); break;
     // mecz
     case 'pts': submitThrow(+d.v, false); break;
     case 'miss': submitThrow(0, false); break;
@@ -122,6 +128,7 @@ document.addEventListener('click', e => {
 });
 document.addEventListener('change', e => {
   if (e.target.dataset.a === 'set-tts') { db.settings.tts = e.target.checked; save(); }
+  else if (e.target.dataset.a === 'set-clock') { db.settings.clock = e.target.checked; save(); renderSettings(); }
   else if (e.target.id === 'importFile' && e.target.files[0]) importData(e.target.files[0]);
 });
 document.addEventListener('submit', e => {
